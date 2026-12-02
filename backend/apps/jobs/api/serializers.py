@@ -1,7 +1,6 @@
 """Jobs serializers."""
-from rest_framework import serializers
-
 from apps.jobs.infrastructure.models import PrintJob
+from rest_framework import serializers
 
 
 class PrintJobSerializer(serializers.ModelSerializer):
@@ -43,3 +42,22 @@ class JobLogResponseSerializer(serializers.Serializer):
     uuid = serializers.UUIDField()
     cost = serializers.DecimalField(max_digits=12, decimal_places=4)
     flags = serializers.ListField(child=serializers.CharField())
+
+
+class WindowsJobRequestSerializer(JobLogRequestSerializer):
+    event_id = serializers.UUIDField()
+    source = serializers.ChoiceField(choices=["windows"], required=False)
+    raw = serializers.DictField(required=False, default=dict)
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            unknown = set(data) - set(self.fields)
+            if unknown:
+                raise serializers.ValidationError(
+                    {key: "Unknown field." for key in sorted(unknown)}
+                )
+        return super().to_internal_value(data)
+
+
+class CupsJobRequestSerializer(WindowsJobRequestSerializer):
+    source = serializers.ChoiceField(choices=["cups"], required=False)

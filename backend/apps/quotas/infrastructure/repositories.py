@@ -1,8 +1,6 @@
 """Quotas repositories."""
 from __future__ import annotations
 
-from typing import Optional
-
 from apps.quotas.domain.records import QuotaRuleRecord, QuotaUsageRecord
 from apps.quotas.infrastructure.models import QuotaRule, QuotaUsage
 
@@ -17,25 +15,21 @@ def _to_rule(r: QuotaRule) -> QuotaRuleRecord:
 
 
 def _to_usage(u: QuotaUsage) -> QuotaUsageRecord:
-    breached = False
-    # Determine breach against the user's most restrictive rule
-    rules = QuotaRule.objects.filter(user_id=u.user_id, scope="user")
-    for r in rules:
-        if r.page_limit and u.pages_used > r.page_limit:
-            breached = True
-        if r.cost_limit and u.cost_used > r.cost_limit:
-            breached = True
     return QuotaUsageRecord(
         id=u.id, user_id=u.user_id,
         period_start=u.period_start.isoformat(),
         period_end=u.period_end.isoformat(),
-        pages_used=u.pages_used, cost_used=u.cost_used, breached=breached,
+        pages_used=u.pages_used, cost_used=u.cost_used,
     )
 
 
 class DjangoQuotaRuleRepository:
     def list_for_user(self, user_id: int) -> list[QuotaRuleRecord]:
-        return [_to_rule(r) for r in QuotaRule.objects.filter(user_id=user_id)]
+        from django.db.models import Q
+        return [_to_rule(r) for r in QuotaRule.objects.filter(
+            Q(scope="user", user_id=user_id)
+            | Q(scope="department", department__members__id=user_id)
+        )]
 
     def list_all(self) -> list[QuotaRuleRecord]:
         return [_to_rule(r) for r in QuotaRule.objects.all()]
@@ -44,7 +38,7 @@ class DjangoQuotaRuleRepository:
         r = QuotaRule.objects.create(**data)
         return _to_rule(r)
 
-    def update(self, rule_id: int, data: dict) -> Optional[QuotaRuleRecord]:
+    def update(self, rule_id: int, data: dict) -> QuotaRuleRecord | None:
         try:
             r = QuotaRule.objects.get(id=rule_id)
         except QuotaRule.DoesNotExist:
@@ -60,7 +54,7 @@ class DjangoQuotaRuleRepository:
 
 
 class DjangoQuotaUsageRepository:
-    def get(self, user_id: int, period_start: str) -> Optional[QuotaUsageRecord]:
+    def get(self, user_id: int, period_start: str) -> QuotaUsageRecord | None:
         try:
             return _to_usage(QuotaUsage.objects.get(
                 user_id=user_id, period_start=period_start

@@ -1,7 +1,6 @@
 """Jobs repository: ORM access implementing IJobRepository."""
 from __future__ import annotations
 
-from typing import Optional
 from uuid import uuid4
 
 from apps.jobs.domain.records import JobRecord, PersistedJobRecord
@@ -13,13 +12,13 @@ class DjangoJobRepository:
         self,
         record: JobRecord,
         *,
-        printer_id: Optional[int],
-        user_id: Optional[int],
+        printer_id: int | None,
+        user_id: int | None,
         cost,
         flags: list,
     ) -> PersistedJobRecord:
         job = PrintJob.objects.create(
-            uuid=uuid4(),
+            uuid=record.event_id or uuid4(),
             job_type=record.job_type,
             source=record.source,
             user_id=user_id,
@@ -42,7 +41,7 @@ class DjangoJobRepository:
         qs = PrintJob.objects.select_related("user", "printer").order_by("-captured_at")[:limit]
         return [_to_persisted(j) for j in qs]
 
-    def get_by_id(self, job_id: int) -> Optional[PersistedJobRecord]:
+    def get_by_id(self, job_id: int) -> PersistedJobRecord | None:
         try:
             j = PrintJob.objects.get(id=job_id)
         except PrintJob.DoesNotExist:
