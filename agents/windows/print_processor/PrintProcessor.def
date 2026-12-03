@@ -1,0 +1,8 @@
+LIBRARY printwatch_print_processor
+EXPORTS
+    OpenPrintProcessor=PW_OpenPrintProcessor
+    PrintDocumentOnPrintProcessor=PW_PrintDocumentOnPrintProcessor
+    ControlPrintProcessor=PW_ControlPrintProcessor
+    ClosePrintProcessor=PW_ClosePrintProcessor
+    EnumPrintProcessorDatatypesW=PW_EnumPrintProcessorDatatypesW
+    GetPrintProcessorCapabilities=PW_GetPrintProcessorCapabilities

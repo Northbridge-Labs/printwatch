@@ -1,19 +1,19 @@
 """Accounts views."""
-from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import permissions, status
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-
-from apps.accounts.api.permissions import IsAdmin
+from apps.accounts.api.permissions import IsAdmin, IsOperatorOrAdmin
 from apps.accounts.api.serializers import (
     DeveloperTokenSerializer,
     EmailTokenObtainPairSerializer,
     MintDeveloperTokenResponseSerializer,
     MintDeveloperTokenSerializer,
+    UserOptionSerializer,
     UserSerializer,
 )
 from apps.common.container import container
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 
 @extend_schema(tags=["Auth"], responses={200: UserSerializer})
@@ -22,6 +22,16 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+@extend_schema(tags=["Accounts"])
+class UserListView(generics.ListAPIView):
+    serializer_class = UserOptionSerializer
+    permission_classes = [IsOperatorOrAdmin]
+
+    def get_queryset(self):
+        from apps.accounts.infrastructure.models import User
+        return User.objects.order_by("email", "id")
 
 
 class EmailTokenObtainPairView(TokenObtainPairView):

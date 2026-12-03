@@ -54,8 +54,8 @@ class QuotaUsage(models.Model):
     )
     period_start = models.DateField()
     period_end = models.DateField()
-    pages_used = models.PositiveIntegerField(default=0)
-    cost_used = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    pages_used = models.PositiveBigIntegerField(default=0)
+    cost_used = models.DecimalField(max_digits=20, decimal_places=4, default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

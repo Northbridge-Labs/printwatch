@@ -1,4 +1,4 @@
-# Backend image: Django + DRF + drf-spectacular + Celery + pyzmq
+# Backend image: Django + DRF + drf-spectacular + Celery
 FROM python:3.13-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential libpq-dev libzmq3-dev \
+        build-essential libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

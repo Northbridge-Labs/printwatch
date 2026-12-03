@@ -1,0 +1,13 @@
+[Unit]
+Description=PrintWatch CUPS policy agent
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/printwatch/agent.py --filter-group lp
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

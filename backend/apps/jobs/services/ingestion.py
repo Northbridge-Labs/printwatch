@@ -1,4 +1,4 @@
-"""JobIngestionFacade: single entry point used by REST + zmq-consumer.
+"""JobIngestionFacade: single entry point used by the ingest APIs.
 
 Responsibilities (orchestration only; business logic lives in services):
 1. Resolve the printer (auto-create if unknown, optional via setting).
@@ -8,8 +8,6 @@ Responsibilities (orchestration only; business logic lives in services):
 5. Run the post-ingest pipeline (quota + alert) via Chain of Responsibility.
 """
 from __future__ import annotations
-
-from typing import Optional
 
 from apps.jobs.domain.interfaces import (
     IJobIngestionFacade,
@@ -70,15 +68,11 @@ class UserResolver:
         from apps.accounts.infrastructure.models import User
         self._User = User
 
-    def resolve(self, username: str) -> Optional[int]:
+    def resolve(self, username: str) -> int | None:
         if not username:
             return None
-        try:
-            user = self._User.objects.get(username__iexact=username)
-        except self._User.DoesNotExist:
-            # Try email
-            try:
-                user = self._User.objects.get(email__iexact=username)
-            except self._User.DoesNotExist:
-                return None
-        return user.id
+        from django.db.models import Q
+        matches = list(self._User.objects.filter(
+            Q(username__iexact=username) | Q(email__iexact=username)
+        ).values_list("id", flat=True)[:2])
+        return matches[0] if len(matches) == 1 else None

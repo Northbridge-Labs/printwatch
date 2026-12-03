@@ -200,11 +200,8 @@ from config.celery_beat import CELERY_BEAT_SCHEDULE as _BEAT  # noqa: E402
 
 CELERY_BEAT_SCHEDULE.update(_BEAT)
 
-# ── Ingest (ZeroMQ) ───────────────────────────────────────────────────────────
-ZMQ_BIND_HOST = env("ZMQ_BIND_HOST", default="tcp://*:5558")
-ZMQ_CONSUMER_CONNECT = env("ZMQ_CONSUMER_CONNECT", default="tcp://zmq-consumer:5558")
+# ── Internal ingest ──────────────────────────────────────────────────────────
 INGEST_SERVICE_TOKEN = env("INGEST_SERVICE_TOKEN", default="dev-ingest-token")
-INGEST_SPOOL_DIR = Path("/var/lib/printwatch/spool")
 
 # ── Developer tokens ──────────────────────────────────────────────────────────
 JWT_DEV_TOKEN_YEARS = env.int("JWT_DEV_TOKEN_YEARS", default=10)

@@ -39,7 +39,6 @@ services:
     command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
     volumes:
       - ./backend:/app
-      - spool:/var/lib/printwatch/spool
     ports:
       - "8000:8000"
     depends_on:
@@ -47,18 +46,6 @@ services:
         condition: service_healthy
       cache:
         condition: service_healthy
-
-  zmq-consumer:
-    build: ./backend
-    restart: unless-stopped
-    env_file: .env
-    command: python manage.py run_consumer
-    volumes:
-      - ./backend:/app
-      - spool:/var/lib/printwatch/spool
-    depends_on:
-      backend:
-        condition: service_started
 
   worker:
     build: ./backend
@@ -99,4 +86,3 @@ services:
 volumes:
   pgdata:
   valkeydata:
-  spool:

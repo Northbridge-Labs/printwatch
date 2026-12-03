@@ -19,8 +19,7 @@ and exposes a developer API for third-party printer apps to log jobs.
 - **Cache / broker**: Valkey
 - **DB**: PostgreSQL 16
 - **Async**: Celery + beat
-- **Ingest**: ZeroMQ PUSH/PULL — native agents PUSH frames to a
-  `zmq-consumer` daemon that adapts them to the internal ingest API.
+- **Ingest**: authenticated HTTP API for native agents.
 - **Frontend**: React 18 + TypeScript + Vite + Material UI
 
 ## Quick start
@@ -37,7 +36,6 @@ Services:
 | `db` | 5432 | PostgreSQL |
 | `cache` | 6379 | Valkey |
 | `backend` | 8000 | DRF + Swagger |
-| `zmq-consumer` | 5558 | ZeroMQ PULL → ingest API |
 | `worker` | — | Celery worker |
 | `beat` | — | Celery beat (periodic alerts/quota recompute) |
 | `frontend` | 5173 | Vite dev server |
@@ -59,11 +57,15 @@ Open:
 
 ### Internal (not in Swagger)
 
-- `POST /api/ingest/jobs` — used by the zmq-consumer (header `X-Ingest-Token`).
+- `GET /api/ingest/cups/policy` and `POST /api/ingest/cups/jobs` —
+  CUPS policy synchronization and idempotent job delivery.
+- `GET /api/ingest/windows/policy` and `POST /api/ingest/windows/jobs` —
+  Windows policy synchronization and idempotent job delivery.
 
 ### Admin / user (JWT)
 
 - `POST /api/auth/login`, `/api/auth/refresh`, `GET /api/auth/me`
+- `GET /api/users` — operator/admin user selection for quota rules
 - `GET/POST /api/printers`, `/api/printers/<id>`
 - `GET/POST /api/departments`, `/api/departments/<id>`
 - `GET /api/jobs`, `/api/jobs/<id>`
@@ -82,26 +84,33 @@ Mint a developer token from the admin UI ("Developer Tokens" page) or
 
 ## Native agents
 
-### CUPS filter (Linux/macOS)
+### CUPS agent and filter (Linux/macOS)
 
 ```bash
 sudo agents/cups_filter/install.sh
-sudo lpadmin -p <queue> -o cupsFilter='application/vnd.cups-pdf:pwfilter'
 ```
 
 See `agents/cups_filter/README.md`.
 
 ### Windows print processor
 
-Build the C++ DLL with MSVC (see `agents/windows/print_processor/README.md`),
-register the print processor, then install the Python service:
+The x64 Windows print processor is implemented in C++; its agent is a .NET 10
+Windows service:
 
 ```powershell
-pip install -r agents/windows/agent/requirements.txt
-python agents/windows/agent/install_service.py install
-python agents/windows/agent/install_service.py start
+Set-Location agents\windows
+cmake -S . -B build -A x64
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+dotnet publish agent\PrintWatch.Agent.csproj -c Release -r win-x64 --self-contained true -o package\agent
+dotnet run --project tests\agent\AgentTests.csproj -c Release
 ```
 
+The print processor is experimental and has not yet been validated through a
+real Windows spooler. See `agents/windows/print_processor/README.md` and
+`agents/windows/agent/README.md` for test deployment and limitations.
+Pre-print quota enforcement only applies where the Windows print processor or
+the CUPS filter is actually installed in the relevant queue's print path.
 ## Architecture notes
 
 - **SOLID**: each layer has a single responsibility; services depend on
@@ -109,11 +118,10 @@ python agents/windows/agent/install_service.py start
   Strategy, without modifying existing code (OCP).
 - **Patterns**:
   - *Strategy* — `CostStrategy` (per `job_type`), `IngestionProcessor` (per source)
-  - *Factory* — `CostStrategyFactory`, `IngestionProcessorFactory`
+  - *Factory* —   `CostStrategyFactory`, `IngestionProcessorFactory`
   - *Repository* — `Django*Repository` per app
   - *Service Layer* — business logic in `services/`
-  - *Facade* — `JobIngestionFacade` (single entry used by REST + zmq consumer)
-  - *Adapter* — `zmq-consumer` adapts wire JSON → internal API
+  - *Facade* — `JobIngestionFacade` (single entry used by the ingest APIs)
   - *Chain of Responsibility* — post-ingest pipeline (quota → alert)
   - *Command* — Celery tasks
 - **DI**: tiny custom container in `apps/common/container.py`. Apps register

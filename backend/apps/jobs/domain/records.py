@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
 from uuid import UUID
 
 
@@ -23,6 +22,7 @@ class JobRecord:
     duplex: bool = False
     submitted_at: datetime = None
     raw_payload: dict = field(default_factory=dict)
+    event_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -33,8 +33,8 @@ class PersistedJobRecord:
     uuid: UUID
     job_type: str
     source: str
-    user_id: Optional[int]
-    printer_id: Optional[int]
+    user_id: int | None
+    printer_id: int | None
     printer_name: str
     username: str
     document_name: str
