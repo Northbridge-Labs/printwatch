@@ -1,4 +1,4 @@
-import api from "@/api/client";
+import api, { type Paginated } from "@/api/client";
 
 export interface Printer {
   id: number;
@@ -12,8 +12,10 @@ export interface Printer {
   scan_cost_per_page: string;
 }
 
-export async function listPrinters(): Promise<Printer[]> {
-  const { data } = await api.get<Printer[]>("/printers");
+export async function listPrinters(page = 1): Promise<Paginated<Printer>> {
+  const { data } = await api.get<Paginated<Printer>>("/printers", {
+    params: { page },
+  });
   return data;
 }
 
