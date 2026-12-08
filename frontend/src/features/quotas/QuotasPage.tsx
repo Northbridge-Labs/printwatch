@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import axios from "axios";
 import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
@@ -10,6 +11,7 @@ import {
   createQuotaRule, deleteQuotaRule, listDepartments, listKnownUsers, listQuotaRules,
   QuotaPeriod, QuotaRule, QuotaRuleInput, QuotaScope, updateQuotaRule,
 } from "@/api/quotas";
+import { activeLocale, formatDate } from "@/lib/format";
 
 type Form = {
   scope: QuotaScope;
@@ -25,7 +27,9 @@ const emptyForm = (): Form => ({
   scope: "user", target: "", period: "monthly", pages: "0", cost: "0", from: "", until: "",
 });
 
-function errorMessage(error: unknown): string {
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function errorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
     const data: unknown = error.response?.data;
     if (typeof data === "string") return data;
@@ -35,22 +39,7 @@ function errorMessage(error: unknown): string {
       ).join("; ");
     }
   }
-  return error instanceof Error ? error.message : "Something went wrong.";
-}
-
-function validate(form: Form): string | null {
-  if (!/^[1-9]\d*$/.test(form.target) || !Number.isSafeInteger(Number(form.target))) {
-    return `Select or enter a valid ${form.scope} ID.`;
-  }
-  if (!/^\d+$/.test(form.pages) || Number(form.pages) > 2147483647) {
-    return "Page limit must be a whole number between 0 and 2147483647.";
-  }
-  if (!/^\d{1,8}(\.\d{1,4})?$/.test(form.cost)) {
-    return "Cost limit must be non-negative with at most 8 digits before and 4 after the decimal point.";
-  }
-  if (!form.from) return "Start date is required.";
-  if (form.until && form.until < form.from) return "End date cannot be before start date.";
-  return null;
+  return error instanceof Error ? error.message : fallback;
 }
 
 function toInput(form: Form): QuotaRuleInput {
@@ -68,6 +57,8 @@ function toInput(form: Form): QuotaRuleInput {
 }
 
 export default function QuotasPage() {
+  const { t, i18n } = useTranslation();
+  const locale = activeLocale(i18n.language);
   const qc = useQueryClient();
   const rules = useQuery({ queryKey: ["quota-rules"], queryFn: listQuotaRules });
   const departments = useQuery({ queryKey: ["quota-departments"], queryFn: listDepartments });
@@ -76,6 +67,9 @@ export default function QuotasPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<QuotaRule | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  const scopeLabel = (code: string) => t(`quotas.scope${cap(code)}`);
+  const periodLabel = (code: string) => t(`quotas.period${cap(code)}`);
 
   const save = useMutation({
     mutationFn: ({ id, input }: { id: number | null; input: QuotaRuleInput }) =>
@@ -92,6 +86,21 @@ export default function QuotasPage() {
       qc.invalidateQueries({ queryKey: ["quota-rules"] });
     },
   });
+
+  const validate = (f: Form): string | null => {
+    if (!/^[1-9]\d*$/.test(f.target) || !Number.isSafeInteger(Number(f.target))) {
+      return t("quotas.validation.invalidScopeId", { scope: scopeLabel(f.scope) });
+    }
+    if (!/^\d+$/.test(f.pages) || Number(f.pages) > 2147483647) {
+      return t("quotas.validation.invalidPageLimit");
+    }
+    if (!/^\d{1,8}(\.\d{1,4})?$/.test(f.cost)) {
+      return t("quotas.validation.invalidCostLimit");
+    }
+    if (!f.from) return t("quotas.validation.startDateRequired");
+    if (f.until && f.until < f.from) return t("quotas.validation.endDateBeforeStart");
+    return null;
+  };
 
   const openForm = (rule?: QuotaRule) => {
     setEditing(rule?.id ?? null);
@@ -113,42 +122,43 @@ export default function QuotasPage() {
   };
 
   const targetName = (rule: QuotaRule) => rule.scope === "user"
-    ? users.data?.find((user) => user.id === rule.user)?.email ?? `User #${rule.user}`
+    ? users.data?.find((user) => user.id === rule.user)?.email
+      ?? t("common.userFallback", { id: rule.user })
     : departments.data?.find((department) => department.id === rule.department)?.name
-      ?? `Department #${rule.department}`;
+      ?? t("common.departmentFallback", { id: rule.department });
+
+  const deleteSummary = (rule: QuotaRule) =>
+    t("quotas.deleteRuleSummary", { period: periodLabel(rule.period), target: targetName(rule) });
 
   return (
     <>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="h4">Quota rules</Typography>
-        <Button variant="contained" onClick={() => openForm()}>Create rule</Button>
+        <Typography variant="h4">{t("quotas.title")}</Typography>
+        <Button variant="contained" onClick={() => openForm()}>{t("quotas.createRule")}</Button>
       </Stack>
-      <Typography mb={2}>
-        Zero means unlimited. Department rules apply per user in the department,
-        not as a shared pool.
-      </Typography>
-      {rules.isLoading && <Typography>Loading quota rules...</Typography>}
-      {rules.isError && <Alert severity="error">Could not load quota rules: {errorMessage(rules.error)} <Button onClick={() => rules.refetch()}>Retry</Button></Alert>}
+      <Typography mb={2}>{t("quotas.description")}</Typography>
+      {rules.isLoading && <Typography>{t("quotas.loadingRules")}</Typography>}
+      {rules.isError && <Alert severity="error">{t("quotas.loadError", { error: errorMessage(rules.error, t("common.somethingWentWrong")) })} <Button onClick={() => rules.refetch()}>{t("common.retry")}</Button></Alert>}
       {rules.data && (
         <TableContainer component={Paper}>
           <Table>
             <TableHead><TableRow>
-              <TableCell>Scope</TableCell><TableCell>Target</TableCell><TableCell>Period</TableCell>
-              <TableCell>Page limit</TableCell><TableCell>Cost limit</TableCell>
-              <TableCell>Active from</TableCell><TableCell>Active until</TableCell><TableCell>Actions</TableCell>
+              <TableCell>{t("quotas.scope")}</TableCell><TableCell>{t("quotas.target")}</TableCell><TableCell>{t("quotas.period")}</TableCell>
+              <TableCell>{t("quotas.pageLimit")}</TableCell><TableCell>{t("quotas.costLimit")}</TableCell>
+              <TableCell>{t("quotas.activeFrom")}</TableCell><TableCell>{t("quotas.activeUntil")}</TableCell><TableCell>{t("common.actions")}</TableCell>
             </TableRow></TableHead>
             <TableBody>
-              {rules.data.length === 0 && <TableRow><TableCell colSpan={8}>No quota rules yet.</TableCell></TableRow>}
+              {rules.data.length === 0 && <TableRow><TableCell colSpan={8}>{t("quotas.noRules")}</TableCell></TableRow>}
               {rules.data.map((rule) => (
                 <TableRow key={rule.id}>
-                  <TableCell>{rule.scope}</TableCell><TableCell>{targetName(rule)}</TableCell>
-                  <TableCell>{rule.period}</TableCell>
-                  <TableCell>{Number(rule.page_limit) === 0 ? "Unlimited" : rule.page_limit}</TableCell>
-                  <TableCell>{Number(rule.cost_limit) === 0 ? "Unlimited" : rule.cost_limit}</TableCell>
-                  <TableCell>{rule.active_from}</TableCell><TableCell>{rule.active_until ?? "No end date"}</TableCell>
+                  <TableCell>{scopeLabel(rule.scope)}</TableCell><TableCell>{targetName(rule)}</TableCell>
+                  <TableCell>{periodLabel(rule.period)}</TableCell>
+                  <TableCell>{Number(rule.page_limit) === 0 ? t("common.unlimited") : rule.page_limit}</TableCell>
+                  <TableCell>{Number(rule.cost_limit) === 0 ? t("common.unlimited") : rule.cost_limit}</TableCell>
+                  <TableCell>{formatDate(rule.active_from, locale)}</TableCell><TableCell>{rule.active_until ? formatDate(rule.active_until, locale) : t("common.noEndDate")}</TableCell>
                   <TableCell>
-                    <Button size="small" onClick={() => openForm(rule)}>Edit</Button>
-                    <Button size="small" color="error" onClick={() => { remove.reset(); setDeleting(rule); }}>Delete</Button>
+                    <Button size="small" onClick={() => openForm(rule)}>{t("common.edit")}</Button>
+                    <Button size="small" color="error" onClick={() => { remove.reset(); setDeleting(rule); }}>{t("common.delete")}</Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -157,70 +167,70 @@ export default function QuotasPage() {
         </TableContainer>
       )}
       <Dialog open={form !== null} onClose={() => { if (!save.isPending) setForm(null); }} fullWidth maxWidth="sm">
-        <DialogTitle>{editing === null ? "Create quota rule" : "Edit quota rule"}</DialogTitle>
+        <DialogTitle>{editing === null ? t("quotas.createTitle") : t("quotas.editTitle")}</DialogTitle>
         {form && <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {validationError && <Alert severity="error">{validationError}</Alert>}
-            {save.isError && <Alert severity="error">Could not save rule: {errorMessage(save.error)}</Alert>}
-            <TextField select label="Scope" value={form.scope}
+            {save.isError && <Alert severity="error">{t("quotas.couldNotSave", { error: errorMessage(save.error, t("common.somethingWentWrong")) })}</Alert>}
+            <TextField select label={t("quotas.scope")} value={form.scope}
               onChange={(e) => setForm({ ...form, scope: e.target.value as QuotaScope, target: "" })}>
-              <MenuItem value="user">User</MenuItem><MenuItem value="department">Department</MenuItem>
+              <MenuItem value="user">{t("quotas.scopeUser")}</MenuItem><MenuItem value="department">{t("quotas.scopeDepartment")}</MenuItem>
             </TextField>
             {form.scope === "user" ? (
               <>
-                {users.isLoading && <Typography>Loading known users...</Typography>}
-                {users.isError && <Alert severity="warning">Could not load known users: {errorMessage(users.error)} <Button onClick={() => users.refetch()}>Retry</Button></Alert>}
-                <TextField select label="User" value={users.data?.some((user) => String(user.id) === form.target) ? form.target : ""}
+                {users.isLoading && <Typography>{t("quotas.loadingUsers")}</Typography>}
+                {users.isError && <Alert severity="warning">{t("quotas.loadUsersError", { error: errorMessage(users.error, t("common.somethingWentWrong")) })} <Button onClick={() => users.refetch()}>{t("common.retry")}</Button></Alert>}
+                <TextField select label={t("quotas.userLabel")} value={users.data?.some((user) => String(user.id) === form.target) ? form.target : ""}
                   onChange={(e) => setForm({ ...form, target: e.target.value })} disabled={!users.data?.length}>
                   {(users.data ?? []).map((user) => <MenuItem key={user.id} value={String(user.id)}>{user.email}{user.username ? ` (${user.username})` : ""} (#{user.id})</MenuItem>)}
                 </TextField>
-                <TextField label="User ID" value={form.target} type="number" inputProps={{ min: 1, step: 1 }}
+                <TextField label={t("quotas.userIdLabel")} value={form.target} type="number" inputProps={{ min: 1, step: 1 }}
                   onChange={(e) => setForm({ ...form, target: e.target.value })}
-                  helperText="You can also enter a user ID directly." />
+                  helperText={t("quotas.userIdHelper")} />
               </>
             ) : (
               <>
-                {departments.isLoading && <Typography>Loading departments...</Typography>}
-                {departments.isError && <Alert severity="error">Could not load departments: {errorMessage(departments.error)} <Button onClick={() => departments.refetch()}>Retry</Button></Alert>}
-                <TextField select label="Department" value={form.target}
+                {departments.isLoading && <Typography>{t("quotas.loadingDepartments")}</Typography>}
+                {departments.isError && <Alert severity="error">{t("quotas.loadDepartmentsError", { error: errorMessage(departments.error, t("common.somethingWentWrong")) })} <Button onClick={() => departments.refetch()}>{t("common.retry")}</Button></Alert>}
+                <TextField select label={t("quotas.departmentLabel")} value={form.target}
                   onChange={(e) => setForm({ ...form, target: e.target.value })}
-                  disabled={!departments.data} helperText="The limit applies to each user in this department.">
+                  disabled={!departments.data} helperText={t("quotas.departmentHelper")}>
                   {form.target && !departments.data?.some((department) => String(department.id) === form.target) &&
-                    <MenuItem value={form.target}>Department #{form.target}</MenuItem>}
+                    <MenuItem value={form.target}>{t("quotas.departmentFallbackMenuItem", { id: form.target })}</MenuItem>}
                   {(departments.data ?? []).map((department) => <MenuItem key={department.id} value={String(department.id)}>{department.name}</MenuItem>)}
                 </TextField>
-                {departments.data?.length === 0 && <Typography>No departments available.</Typography>}
+                {departments.data?.length === 0 && <Typography>{t("quotas.noDepartments")}</Typography>}
               </>
             )}
-            <TextField select label="Period" value={form.period}
+            <TextField select label={t("quotas.period")} value={form.period}
               onChange={(e) => setForm({ ...form, period: e.target.value as QuotaPeriod })}>
-              <MenuItem value="daily">Daily</MenuItem><MenuItem value="monthly">Monthly</MenuItem>
+              <MenuItem value="daily">{t("quotas.periodDaily")}</MenuItem><MenuItem value="monthly">{t("quotas.periodMonthly")}</MenuItem>
             </TextField>
-            <TextField label="Page limit" type="number" value={form.pages} inputProps={{ min: 0, step: 1 }}
-              onChange={(e) => setForm({ ...form, pages: e.target.value })} helperText="0 means unlimited." />
-            <TextField label="Cost limit" type="number" value={form.cost} inputProps={{ min: 0, step: "0.0001" }}
-              onChange={(e) => setForm({ ...form, cost: e.target.value })} helperText="0 means unlimited; up to four decimal places." />
-            <TextField label="Active from" type="date" value={form.from} required InputLabelProps={{ shrink: true }}
+            <TextField label={t("quotas.pageLimit")} type="number" value={form.pages} inputProps={{ min: 0, step: 1 }}
+              onChange={(e) => setForm({ ...form, pages: e.target.value })} helperText={t("quotas.pageLimitHelper")} />
+            <TextField label={t("quotas.costLimit")} type="number" value={form.cost} inputProps={{ min: 0, step: "0.0001" }}
+              onChange={(e) => setForm({ ...form, cost: e.target.value })} helperText={t("quotas.costLimitHelper")} />
+            <TextField label={t("quotas.activeFrom")} type="date" value={form.from} required InputLabelProps={{ shrink: true }}
               onChange={(e) => setForm({ ...form, from: e.target.value })} />
-            <TextField label="Active until" type="date" value={form.until} InputLabelProps={{ shrink: true }}
-              onChange={(e) => setForm({ ...form, until: e.target.value })} helperText="Optional; leave blank for no end date." />
+            <TextField label={t("quotas.activeUntil")} type="date" value={form.until} InputLabelProps={{ shrink: true }}
+              onChange={(e) => setForm({ ...form, until: e.target.value })} helperText={t("quotas.activeUntilHelper")} />
           </Stack>
         </DialogContent>}
         <DialogActions>
-          <Button onClick={() => setForm(null)} disabled={save.isPending}>Cancel</Button>
-          <Button onClick={submit} variant="contained" disabled={save.isPending}>{save.isPending ? "Saving..." : "Save"}</Button>
+          <Button onClick={() => setForm(null)} disabled={save.isPending}>{t("common.cancel")}</Button>
+          <Button onClick={submit} variant="contained" disabled={save.isPending}>{save.isPending ? t("common.saving") : t("common.save")}</Button>
         </DialogActions>
       </Dialog>
       <Dialog open={deleting !== null} onClose={() => { if (!remove.isPending) setDeleting(null); }}>
-        <DialogTitle>Delete quota rule?</DialogTitle>
+        <DialogTitle>{t("quotas.deleteTitle")}</DialogTitle>
         <DialogContent>
-          <Typography>Delete {deleting ? `${deleting.period} rule for ${targetName(deleting)}` : "this rule"}?</Typography>
-          {remove.isError && <Alert severity="error">Could not delete rule: {errorMessage(remove.error)}</Alert>}
+          <Typography>{deleting ? t("quotas.deleteConfirm", { rule: deleteSummary(deleting) }) : t("quotas.deleteConfirmFallback")}</Typography>
+          {remove.isError && <Alert severity="error">{t("quotas.couldNotDelete", { error: errorMessage(remove.error, t("common.somethingWentWrong")) })}</Alert>}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleting(null)} disabled={remove.isPending}>Cancel</Button>
+          <Button onClick={() => setDeleting(null)} disabled={remove.isPending}>{t("common.cancel")}</Button>
           <Button color="error" onClick={() => deleting && remove.mutate(deleting.id)} disabled={remove.isPending}>
-            {remove.isPending ? "Deleting..." : "Delete"}
+            {remove.isPending ? t("common.deleting") : t("common.delete")}
           </Button>
         </DialogActions>
       </Dialog>
