@@ -1,6 +1,7 @@
 """Accounts serializers."""
 from apps.accounts.infrastructure.models import DeveloperToken
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -55,4 +56,4 @@ class MintDeveloperTokenSerializer(serializers.Serializer):
 class MintDeveloperTokenResponseSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     jti = serializers.UUIDField()
-    token = serializers.CharField(help_text="Signed JWT. Returned only once.")
+    token = serializers.CharField(help_text=_("Signed JWT. Returned only once."))

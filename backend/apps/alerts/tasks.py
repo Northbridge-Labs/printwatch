@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from celery import shared_task
+from django.utils.translation import gettext as _
 
 
 @shared_task
@@ -29,6 +30,6 @@ def check_printer_status() -> None:
         for rule in rules:
             AlertEvent.objects.create(
                 rule=rule, printer=printer,
-                message=f"Printer {printer.name} offline",
+                message=_("Printer %(name)s offline") % {"name": printer.name},
                 payload={"printer_id": printer.id},
             )

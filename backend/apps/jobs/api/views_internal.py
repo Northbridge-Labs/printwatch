@@ -13,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import BigIntegerField, F, Sum
 from django.db.models.functions import Cast, TruncDate
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.response import Response
@@ -53,7 +54,7 @@ class InternalIngestView(APIView):
     )
     def post(self, request):
         if not valid_ingest_token(request):
-            return Response({"detail": "Invalid ingest token"}, status=401)
+            return Response({"detail": _("Invalid ingest token")}, status=401)
 
         serializer = JobLogRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -97,7 +98,7 @@ class WindowsPolicyView(APIView):
 
     def get(self, request):
         if not valid_ingest_token(request):
-            return Response({"detail": "Invalid ingest token"}, status=401)
+            return Response({"detail": _("Invalid ingest token")}, status=401)
 
         from apps.accounts.infrastructure.models import User
         from apps.jobs.infrastructure.models import PrintJob
@@ -159,7 +160,7 @@ class WindowsJobView(APIView):
 
     def post(self, request):
         if not valid_ingest_token(request):
-            return Response({"detail": "Invalid ingest token"}, status=401)
+            return Response({"detail": _("Invalid ingest token")}, status=401)
 
         from apps.jobs.infrastructure.models import PrintJob
         from apps.jobs.services.processors import IngestionProcessorFactory
@@ -186,7 +187,7 @@ class WindowsJobView(APIView):
                 and job.raw_payload == record.raw_payload
             )
             if not same:
-                return Response({"detail": "Event ID already used for a different job"}, status=409)
+                return Response({"detail": _("Event ID already used for a different job")}, status=409)
             return Response({"id": job.id, "uuid": job.uuid, "cost": str(job.cost),
                              "flags": job.flags}, status=200)
 

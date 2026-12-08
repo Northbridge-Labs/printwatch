@@ -13,6 +13,7 @@ from apps.accounts.domain.interfaces import (
     IUserRepository,
     ITokenService,
 )
+from django.utils.translation import gettext as _
 
 
 class AuthService:
@@ -45,7 +46,7 @@ class DeveloperTokenService:
         self, user_id: int, name: str, scopes: list
     ) -> DeveloperTokenSecret:
         if not name:
-            raise ValueError("Token name is required")
+            raise ValueError(_("Token name is required"))
         return self._dev_tokens.create(user_id, name, scopes)
 
     def list(self, user_id: int) -> list[DeveloperTokenRecord]:

@@ -1,23 +1,24 @@
 """Alerts ORM models."""
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class AlertRule(models.Model):
     class Type(models.TextChoices):
-        QUOTA_BREACH = "quota_breach", "Quota breach"
-        PRINTER_OFFLINE = "printer_offline", "Printer offline"
-        COST_THRESHOLD = "cost_threshold", "Cost threshold"
+        QUOTA_BREACH = "quota_breach", _("Quota breach")
+        PRINTER_OFFLINE = "printer_offline", _("Printer offline")
+        COST_THRESHOLD = "cost_threshold", _("Cost threshold")
 
     class Channel(models.TextChoices):
-        EMAIL = "email", "Email"
-        WEBHOOK = "webhook", "Webhook"
+        EMAIL = "email", _("Email")
+        WEBHOOK = "webhook", _("Webhook")
 
     name = models.CharField(max_length=128)
     rule_type = models.CharField(max_length=32, choices=Type.choices)
     channel = models.CharField(max_length=16, choices=Channel.choices,
                                 default=Channel.EMAIL)
     target = models.CharField(max_length=255, blank=True,
-                               help_text="Email address or webhook URL")
+                               help_text=_("Email address or webhook URL"))
     config = models.JSONField(default=dict, blank=True)
     enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)

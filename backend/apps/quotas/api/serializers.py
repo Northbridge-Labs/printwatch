@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from apps.quotas.infrastructure.models import QuotaRule, QuotaUsage
 from rest_framework import serializers
+from django.utils.translation import gettext as _
 
 
 class QuotaRuleSerializer(serializers.ModelSerializer):
@@ -23,12 +24,12 @@ class QuotaRuleSerializer(serializers.ModelSerializer):
 
         scope, user, department = value("scope"), value("user"), value("department")
         if scope == "user" and (user is None or department is not None):
-            raise serializers.ValidationError("User rules require only a user target.")
+            raise serializers.ValidationError(_("User rules require only a user target."))
         if scope == "department" and (department is None or user is not None):
-            raise serializers.ValidationError("Department rules require only a department target.")
+            raise serializers.ValidationError(_("Department rules require only a department target."))
         start, end = value("active_from"), value("active_until")
         if start and end and end < start:
-            raise serializers.ValidationError({"active_until": "Must not precede active_from."})
+            raise serializers.ValidationError({"active_until": _("Must not precede active_from.")})
         return attrs
 
 
