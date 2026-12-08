@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppBar from "@/components/AppBar";
+import Footer from "@/components/Footer";
 import LoginPage from "@/features/auth/LoginPage";
 import DashboardPage from "@/features/reporting/DashboardPage";
 import PrintersPage from "@/features/printers/PrintersPage";
@@ -17,24 +18,27 @@ function Protected({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route
-        path="/*"
-        element={
-          <Protected>
-            <AppBar />
-            <Routes>
-              <Route path="/" element={<DashboardPage />} />
-              <Route path="/printers" element={<PrintersPage />} />
-              <Route path="/jobs" element={<JobsPage />} />
-              <Route path="/quotas" element={<QuotasPage />} />
-              <Route path="/alerts" element={<AlertsPage />} />
-              <Route path="/developer-tokens" element={<DeveloperTokensPage />} />
-            </Routes>
-          </Protected>
-        }
-      />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/*"
+          element={
+            <Protected>
+              <AppBar />
+              <Routes>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/printers" element={<PrintersPage />} />
+                <Route path="/jobs" element={<JobsPage />} />
+                <Route path="/quotas" element={<QuotasPage />} />
+                <Route path="/alerts" element={<AlertsPage />} />
+                <Route path="/developer-tokens" element={<DeveloperTokensPage />} />
+              </Routes>
+            </Protected>
+          }
+        />
+      </Routes>
+      <Footer />
+    </>
   );
 }
