@@ -1,0 +1,120 @@
+name: printwatch
+
+# Production stack: gunicorn + nginx-served SPA + celery worker/beat.
+# Usage: docker compose -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-printwatch}
+      POSTGRES_USER: ${POSTGRES_USER:-printwatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-printwatch}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-printwatch}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cache:
+    image: valkey/valkey:7
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - valkeydata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One-shot: apply migrations + collect static, then exit.
+  bootstrap:
+    build: ./backend
+    restart: "no"
+    env_file: .env
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
+    # No source mount in prod — serve from the baked image.
+    volumes:
+      - staticfiles:/app/staticfiles
+    ports:
+      - "8000:8000"
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    command: celery -A config worker -l info
+    depends_on:
+      cache:
+        condition: service_healthy
+
+  beat:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    command: celery -A config beat -l info
+    depends_on:
+      cache:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      target: prod
+    restart: unless-stopped
+    expose:
+      - "80"
+    labels:
+      - "traefik.enable=true"
+      # HTTPS router (primary)
+      - "traefik.http.routers.printwatch.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.printwatch.entrypoints=websecure"
+      - "traefik.http.routers.printwatch.tls.certresolver=letsencrypt"
+      # HTTP -> HTTPS redirect
+      - "traefik.http.routers.printwatch-http.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.printwatch-http.entrypoints=web"
+      - "traefik.http.routers.printwatch-http.middlewares=https-redirect"
+      - "traefik.http.middlewares.https-redirect.redirectscheme.scheme=https"
+    depends_on:
+      - backend
+
+  # TLS-terminating edge proxy. Automatic Let's Encrypt certs for ${DOMAIN}.
+  edge:
+    image: traefik:v3.2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - traefik_letsencrypt:/letsencrypt
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - ACME_EMAIL=${ACME_EMAIL}
+    depends_on:
+      - frontend
+
+volumes:
+  pgdata:
+  valkeydata:
+  staticfiles:
+  traefik_letsencrypt:
