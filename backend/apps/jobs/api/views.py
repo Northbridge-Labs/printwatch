@@ -1,4 +1,5 @@
 """Jobs views."""
+import django_filters
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -6,11 +7,35 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.common.container import container
+from apps.jobs.infrastructure.models import PrintJob
 
 from .serializers import (
     JobLogRequestSerializer,
     PrintJobSerializer,
 )
+
+
+class JobFilterSet(django_filters.FilterSet):
+    """Filter jobs by one or more comma-separated codes.
+
+    Accepts either repeated params (``?job_type=print&job_type=scan``) or a
+    single comma-separated value (``?job_type=print,scan``). Single values
+    (``?job_type=print``) keep working too.
+    """
+
+    job_type = django_filters.CharFilter(method="_in_filter", field_name="job_type")
+    source = django_filters.CharFilter(method="_in_filter", field_name="source")
+
+    class Meta:
+        model = PrintJob
+        fields = ["job_type", "source"]
+
+    def _in_filter(self, queryset, name, value):
+        # `name` here is the model field name passed via `field_name`.
+        values = [v.strip() for v in value.split(",") if v.strip()]
+        if not values:
+            return queryset
+        return queryset.filter(**{f"{name}__in": values})
 
 
 @extend_schema(tags=["Jobs"], responses=PrintJobSerializer)
@@ -19,9 +44,9 @@ class JobListCreateView(generics.ListAPIView):
 
     serializer_class = PrintJobSerializer
     permission_classes = [permissions.IsAuthenticated]
+    filterset_class = JobFilterSet
 
     def get_queryset(self):
-        from apps.jobs.infrastructure.models import PrintJob
         return PrintJob.objects.select_related("user", "printer").all()
 
 
