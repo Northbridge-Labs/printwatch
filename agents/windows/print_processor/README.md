@@ -21,10 +21,17 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The DLL is `build\Release\printwatch_print_processor.dll`. CMake downloads
-and verifies the pinned dependency sources. The build uses static CRT linking
-for the x64 MSVC target. It still uses Windows
-system DLLs and the system `winprint.dll`.
+> Run `cmake --build` from a shell that has the MSVC environment loaded, e.g.
+> after calling
+> `"D:\Microsoft Visual Studio\VC\Auxiliary\Build\vcvarsall.bat" x64`, so the
+> compiler can resolve `windows.h` and the Windows SDK libraries.
+
+The DLL is `build\Release\printwatch_print_processor.dll` when building with
+the Visual Studio (multi-config) generator, or `build\printwatch_print_processor.dll`
+when building with the Ninja (single-config) generator
+(`-G Ninja` with `CMAKE_BUILD_TYPE=Release`). CMake downloads and verifies the
+pinned dependency sources. The build uses static CRT linking for the x64 MSVC
+target. It still uses Windows system DLLs and the system `winprint.dll`.
 
 ## Test installation
 

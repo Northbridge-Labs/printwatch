@@ -15,6 +15,7 @@ agents/windows/agent/bin/
 agents/windows/agent/obj/
 agents/windows/tests/agent/bin/
 agents/windows/tests/agent/obj/
+agents/windows/package/
 node_modules/
 frontend/dist
 frontend/node_modules
