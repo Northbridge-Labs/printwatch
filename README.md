@@ -2,11 +2,19 @@
 
 ## This software is in beta version.
 
-Printer management & print job logging platform (similar to PaperCut).
+Printer management & print job logging platform.
 Captures print/scan/copy jobs from CUPS (Linux/macOS) and Windows spoolers,
 stores them in PostgreSQL, computes cost, enforces quotas, raises alerts,
 and exposes a developer API for third-party printer apps to log jobs.
 
+## Why choose PrintWatch?
+
+- Open source: PrintWatch is open source, so you can customize it, integrate with other applications, adapt it to your business' needs, to different manufacturers, models, etc.
+- Flexible: PrintWatch is designed in a modular architecture, so it's as easy as to create a new Django app to add new features and customizations to it. 
+- Multiplatform: PrintWatch is multiplaform. Currently runs on Windows, Linux and macOS.
+- Corporate support: Northbridge Labs provide corporate support and customization services for this app. Get in touch to know more about our services.
+- REST API: PrintWatch provides API and docs, so you can integrate it with your own app.
+  
 ## Stack
 
 - **Backend**: Python 3.12, Django 5, DRF, SimpleJWT, drf-spectacular
