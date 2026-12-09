@@ -164,6 +164,11 @@ std::string authorize(const pw::json& job) {
     Handle pipe{CreateFileW(pipe_name, GENERIC_READ | GENERIC_WRITE, 0, nullptr,
                             OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr)};
     if (pipe.value == INVALID_HANDLE_VALUE) pw::win_error("connect agent");
+    // The spooler impersonates the submitting user while invoking the print
+    // processor, so CreateFileW and verify_server run under the user's token.
+    // RevertToSelf restores the thread to the spooler's own SYSTEM token so
+    // verify_server can OpenProcess the agent (which runs as LocalSystem).
+    if (!RevertToSelf()) pw::win_error("RevertToSelf");
     verify_server(pipe.value);
     std::string request = pw::json{{"type", "authorize"}, {"job", job}}.dump() + "\n";
     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);

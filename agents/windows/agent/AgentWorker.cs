@@ -1,4 +1,6 @@
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
@@ -25,16 +27,68 @@ internal sealed class AgentWorker(AgentStore store, ILogger<AgentWorker> logger)
         { BaseAddress = new Uri(config.ApiBaseUrl.TrimEnd('/') + "/"),
             Timeout = TimeSpan.FromSeconds(15) };
         http.DefaultRequestHeaders.Add("X-Ingest-Token", config.IngestToken);
+        LogPipeSecurityOnce();
         await Task.WhenAll(Serve(stoppingToken), Synchronize(http, stoppingToken));
+    }
+
+    private static void LogPipeSecurityOnce()
+    {
+        string diagPath = Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.CommonApplicationData), "PrintWatch", "pipe-security-diag.txt");
+        try
+        {
+            var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            var security = new PipeSecurity();
+            security.SetOwner(system);
+            security.AddAccessRule(new PipeAccessRule(system, PipeAccessRights.FullControl, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(administrators, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+            using var probe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut,
+                NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous, 0, 0, security);
+            var sd = probe.GetAccessControl();
+            var sb = new StringBuilder();
+            sb.Append("Owner=").Append(sd.GetOwner(typeof(SecurityIdentifier))).Append("; ");
+            foreach (PipeAccessRule rule in sd.GetAccessRules(true, false, typeof(SecurityIdentifier)))
+                sb.Append(((SecurityIdentifier)rule.IdentityReference).Value).Append('=')
+                    .Append(rule.PipeAccessRights).Append('/').Append(rule.AccessControlType).Append("; ");
+            File.AppendAllText(diagPath, sb.ToString() + Environment.NewLine);
+        }
+        catch (Exception ex)
+        {
+            try { File.AppendAllText(diagPath, "ERROR: " + ex + Environment.NewLine); } catch { }
+        }
+    }
+
+    private static PipeSecurity BuildPipeSecurity()
+    {
+        // The print spooler impersonates the submitting user while invoking the
+        // print processor, so CreateFileW on this pipe is access-checked against
+        // the printing user's token, not the spooler's SYSTEM token. Therefore
+        // the pipe DACL must grant connect access to the users who print, not just
+        // to LocalSystem. We grant Authenticated Users read/write access; the
+        // security boundary is the processor's verify_server() check, which
+        // confirms the pipe server is LocalSystem before sending the job.
+        // (PipeOptions.CurrentUserOnly is also avoided because of the .NET
+        // owner-SID bug, dotnet/runtime#123903.)
+        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        var authenticatedUsers = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
+        var security = new PipeSecurity();
+        security.SetOwner(system);
+        security.AddAccessRule(new PipeAccessRule(system, PipeAccessRights.FullControl, AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(administrators, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(authenticatedUsers, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+        return security;
     }
 
     private async Task Serve(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
-            var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut,
+            var pipe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut,
                 NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                PipeOptions.Asynchronous, 0, 0, BuildPipeSecurity());
             try { await pipe.WaitForConnectionAsync(token); }
             catch { await pipe.DisposeAsync(); throw; }
             _ = Handle(pipe, token);
