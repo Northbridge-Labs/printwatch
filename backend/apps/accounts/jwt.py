@@ -13,6 +13,7 @@ from apps.accounts.domain.interfaces import (
     ITokenService,
 )
 from apps.accounts.infrastructure.models import User
+from django.utils.translation import gettext as _
 
 
 class JwtTokenService(ITokenService):
@@ -27,7 +28,7 @@ class JwtTokenService(ITokenService):
         try:
             django_user = UserModel.objects.get(id=user.id)
         except UserModel.DoesNotExist:
-            raise ValueError("User not found")
+            raise ValueError(_("User not found"))
         refresh = RefreshToken.for_user(django_user)
         refresh["role"] = user.role
         return TokenPair(access=str(refresh.access_token), refresh=str(refresh))
@@ -66,17 +67,17 @@ class JwtAccessTokenAuthentication(JWTAuthentication):
 
         payload = token.payload
         if payload.get("typ") != "developer":
-            raise InvalidToken("Not a developer token")
+            raise InvalidToken(_("Not a developer token"))
         jti = payload.get("jti")
         if not jti:
-            raise InvalidToken("Missing jti")
+            raise InvalidToken(_("Missing jti"))
         from apps.common.container import container
         dev_repo = container.resolve("developer_token_repository")
         record = dev_repo.get_by_jti(jti)
         if record is None:
-            raise InvalidToken("Unknown token")
+            raise InvalidToken(_("Unknown token"))
         if record.revoked_at is not None:
-            raise InvalidToken("Token revoked")
+            raise InvalidToken(_("Token revoked"))
         # Attach developer identity to the token for views to inspect
         token._developer_record = record
         return token
@@ -87,7 +88,7 @@ class JwtAccessTokenAuthentication(JWTAuthentication):
             try:
                 user = User.objects.get(id=user_id)
             except User.DoesNotExist:
-                raise InvalidToken("User not found")
+                raise InvalidToken(_("User not found"))
             # Developer tokens are treated as authenticated service users.
             user.is_developer_token = True
             user.token_scopes = validated_token.payload.get("scopes", [])

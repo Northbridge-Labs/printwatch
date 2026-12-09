@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Optional
 
+from django.utils.translation import gettext as _
+
 
 class AlertService:
     def __init__(self, rules_repo, events_repo, dispatcher) -> None:
@@ -44,7 +46,7 @@ class AlertService:
                 user_id=job.user_id,
                 printer_id=job.printer_id,
                 job_id=job.id,
-                message=f"Quota breached by {job.username}",
+                message=_("Quota breached by %(user)s") % {"user": job.username},
                 payload={"pages": job.pages, "cost": str(job.cost)},
             )
             self._dispatcher.send(rule, event)

@@ -1,4 +1,4 @@
-import api from "@/api/client";
+import api, { type Paginated } from "@/api/client";
 
 export interface Job {
   id: number;
@@ -21,7 +21,9 @@ export interface Job {
   flags: string[];
 }
 
-export async function listJobs(): Promise<Job[]> {
-  const { data } = await api.get<Job[]>("/jobs");
+export async function listJobs(page = 1, jobType?: string): Promise<Paginated<Job>> {
+  const { data } = await api.get<Paginated<Job>>("/jobs", {
+    params: { page, job_type: jobType || undefined },
+  });
   return data;
 }

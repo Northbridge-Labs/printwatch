@@ -1,6 +1,7 @@
 """Jobs serializers."""
 from apps.jobs.infrastructure.models import PrintJob
 from rest_framework import serializers
+from django.utils.translation import gettext as _
 
 
 class PrintJobSerializer(serializers.ModelSerializer):
@@ -54,7 +55,7 @@ class WindowsJobRequestSerializer(JobLogRequestSerializer):
             unknown = set(data) - set(self.fields)
             if unknown:
                 raise serializers.ValidationError(
-                    {key: "Unknown field." for key in sorted(unknown)}
+                    {key: _("Unknown field.") for key in sorted(unknown)}
                 )
         return super().to_internal_value(data)
 

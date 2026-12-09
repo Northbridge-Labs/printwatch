@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import App from "./App";
+import "./i18n";
 
 const theme = createTheme({
-  palette: { mode: "light" },
+  palette: { mode: "dark" },
 });
 
 const queryClient = new QueryClient();

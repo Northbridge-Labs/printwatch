@@ -1,6 +1,7 @@
 """Accounts ORM models: custom user, developer tokens."""
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class UserManager(BaseUserManager):
@@ -10,7 +11,7 @@ class UserManager(BaseUserManager):
 
     def _create_user(self, email, password, **extra_fields):
         if not email:
-            raise ValueError("Users must have an email address")
+            raise ValueError(_("Users must have an email address"))
         email = self.normalize_email(email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
@@ -27,9 +28,9 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("role", "admin")
         if extra_fields.get("is_staff") is not True:
-            raise ValueError("Superuser must have is_staff=True.")
+            raise ValueError(_("Superuser must have is_staff=True."))
         if extra_fields.get("is_superuser") is not True:
-            raise ValueError("Superuser must have is_superuser=True.")
+            raise ValueError(_("Superuser must have is_superuser=True."))
         return self._create_user(email, password, **extra_fields)
 
 
@@ -37,9 +38,9 @@ class User(AbstractUser):
     """Custom user using email as the login identifier."""
 
     class Role(models.TextChoices):
-        ADMIN = "admin", "Administrator"
-        OPERATOR = "operator", "Operator"
-        SERVICE = "service", "Service account"
+        ADMIN = "admin", _("Administrator")
+        OPERATOR = "operator", _("Operator")
+        SERVICE = "service", _("Service account")
 
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
@@ -49,7 +50,7 @@ class User(AbstractUser):
     # createsuperuser / management commands don't require a username.
     username = models.CharField(
         max_length=150, unique=False, null=True, blank=True,
-        help_text="Optional display name; login is via email.",
+        help_text=_("Optional display name; login is via email."),
     )
     email = models.EmailField(unique=True)
     role = models.CharField(
@@ -80,7 +81,7 @@ class DeveloperToken(models.Model):
     user = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="developer_tokens"
     )
-    name = models.CharField(max_length=128, help_text="Identify the integration")
+    name = models.CharField(max_length=128, help_text=_("Identify the integration"))
     jti = models.UUIDField(unique=True, editable=False)
     scopes = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

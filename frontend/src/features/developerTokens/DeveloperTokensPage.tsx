@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -12,8 +13,11 @@ import TableRow from "@mui/material/TableRow";
 import Paper from "@mui/material/Paper";
 import Alert from "@mui/material/Alert";
 import { listTokens, mintToken, revokeToken } from "@/api/developerTokens";
+import { activeLocale, formatDateTime } from "@/lib/format";
 
 export default function DeveloperTokensPage() {
+  const { t, i18n } = useTranslation();
+  const locale = activeLocale(i18n.language);
   const { data } = useQuery({
     queryKey: ["dev-tokens"],
     queryFn: listTokens,
@@ -25,8 +29,8 @@ export default function DeveloperTokensPage() {
 
   const mintMut = useMutation({
     mutationFn: () => mintToken(name, scopes ? scopes.split(",") : []),
-    onSuccess: (t) => {
-      setMinted(t.token);
+    onSuccess: (tok) => {
+      setMinted(tok.token);
       setName("");
       setScopes("");
       qc.invalidateQueries({ queryKey: ["dev-tokens"] });
@@ -40,13 +44,13 @@ export default function DeveloperTokensPage() {
 
   return (
     <>
-      <Typography variant="h4" mb={2}>Developer tokens</Typography>
+      <Typography variant="h4" mb={2}>{t("devTokens.title")}</Typography>
       <TextField
-        label="Token name" value={name}
+        label={t("devTokens.tokenName")} value={name}
         onChange={(e) => setName(e.target.value)} sx={{ mr: 2 }}
       />
       <TextField
-        label="Scopes (comma-separated)" value={scopes}
+        label={t("devTokens.scopesLabel")} value={scopes}
         onChange={(e) => setScopes(e.target.value)} sx={{ mr: 2 }}
       />
       <Button
@@ -54,11 +58,11 @@ export default function DeveloperTokensPage() {
         onClick={() => mintMut.mutate()}
         disabled={!name}
       >
-        Mint
+        {t("devTokens.mint")}
       </Button>
       {minted && (
         <Alert severity="warning" sx={{ mt: 2 }}>
-          Copy this token now — it won't be shown again:
+          {t("devTokens.copyWarning")}
           <pre>{minted}</pre>
         </Alert>
       )}
@@ -66,32 +70,32 @@ export default function DeveloperTokensPage() {
         <Table>
           <TableHead>
             <TableRow>
-              <TableCell>ID</TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>JTI</TableCell>
-              <TableCell>Scopes</TableCell>
-              <TableCell>Created</TableCell>
-              <TableCell>Revoked</TableCell>
+              <TableCell>{t("devTokens.id")}</TableCell>
+              <TableCell>{t("devTokens.name")}</TableCell>
+              <TableCell>{t("devTokens.jti")}</TableCell>
+              <TableCell>{t("devTokens.scopes")}</TableCell>
+              <TableCell>{t("devTokens.created")}</TableCell>
+              <TableCell>{t("devTokens.revoked")}</TableCell>
               <TableCell></TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {(data ?? []).map((t) => (
-              <TableRow key={t.id}>
-                <TableCell>{t.id}</TableCell>
-                <TableCell>{t.name}</TableCell>
-                <TableCell>{t.jti}</TableCell>
-                <TableCell>{t.scopes.join(", ")}</TableCell>
-                <TableCell>{t.created_at}</TableCell>
-                <TableCell>{t.revoked_at ?? "-"}</TableCell>
+            {(data ?? []).map((tok) => (
+              <TableRow key={tok.id}>
+                <TableCell>{tok.id}</TableCell>
+                <TableCell>{tok.name}</TableCell>
+                <TableCell>{tok.jti}</TableCell>
+                <TableCell>{tok.scopes.join(", ")}</TableCell>
+                <TableCell>{formatDateTime(tok.created_at, locale)}</TableCell>
+                <TableCell>{tok.revoked_at ? formatDateTime(tok.revoked_at, locale) : "-"}</TableCell>
                 <TableCell>
-                  {!t.revoked_at && (
+                  {!tok.revoked_at && (
                     <Button
                       color="error"
                       size="small"
-                      onClick={() => revokeMut.mutate(t.id)}
+                      onClick={() => revokeMut.mutate(tok.id)}
                     >
-                      Revoke
+                      {t("devTokens.revoke")}
                     </Button>
                   )}
                 </TableCell>

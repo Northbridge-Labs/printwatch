@@ -1,15 +1,16 @@
 """Quotas ORM models."""
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class QuotaRule(models.Model):
     class Scope(models.TextChoices):
-        USER = "user", "User"
-        DEPARTMENT = "department", "Department"
+        USER = "user", _("User")
+        DEPARTMENT = "department", _("Department")
 
     class Period(models.TextChoices):
-        DAILY = "daily", "Daily"
-        MONTHLY = "monthly", "Monthly"
+        DAILY = "daily", _("Daily")
+        MONTHLY = "monthly", _("Monthly")
 
     scope = models.CharField(max_length=16, choices=Scope.choices)
     user = models.ForeignKey(

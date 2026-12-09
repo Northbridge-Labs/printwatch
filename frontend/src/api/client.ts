@@ -1,5 +1,14 @@
 import axios from "axios";
 import { useAuthStore } from "@/store/auth";
+import i18n from "@/i18n";
+
+/** DRF PageNumberPagination envelope. */
+export interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
 
 const api = axios.create({
   baseURL: "/api",
@@ -11,6 +20,7 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  config.headers["Accept-Language"] = i18n.language;
   return config;
 });
 

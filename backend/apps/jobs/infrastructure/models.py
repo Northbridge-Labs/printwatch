@@ -1,17 +1,18 @@
 """Jobs ORM models."""
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class PrintJob(models.Model):
     class JobType(models.TextChoices):
-        PRINT = "print", "Print"
-        SCAN = "scan", "Scan"
-        COPY = "copy", "Copy"
+        PRINT = "print", _("Print")
+        SCAN = "scan", _("Scan")
+        COPY = "copy", _("Copy")
 
     class Source(models.TextChoices):
-        CUPS = "cups", "CUPS filter"
-        WINDOWS = "windows", "Windows agent"
-        API = "api", "Developer API"
+        CUPS = "cups", _("CUPS filter")
+        WINDOWS = "windows", _("Windows agent")
+        API = "api", _("Developer API")
 
     uuid = models.UUIDField(db_index=True, unique=True, editable=False)
     job_type = models.CharField(

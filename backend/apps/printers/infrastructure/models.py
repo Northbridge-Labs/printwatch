@@ -1,5 +1,6 @@
 """Printers ORM models."""
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class Department(models.Model):
@@ -16,10 +17,10 @@ class Department(models.Model):
 
 class Printer(models.Model):
     class Status(models.TextChoices):
-        ONLINE = "online", "Online"
-        OFFLINE = "offline", "Offline"
-        ERROR = "error", "Error"
-        UNKNOWN = "unknown", "Unknown"
+        ONLINE = "online", _("Online")
+        OFFLINE = "offline", _("Offline")
+        ERROR = "error", _("Error")
+        UNKNOWN = "unknown", _("Unknown")
 
     name = models.CharField(max_length=128, unique=True)
     host = models.CharField(max_length=255, blank=True)

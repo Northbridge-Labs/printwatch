@@ -1,9 +1,10 @@
 """Accounts permissions."""
 from rest_framework.permissions import BasePermission
+from django.utils.translation import gettext_lazy as _
 
 
 class IsAdmin(BasePermission):
-    message = "Administrator role required."
+    message = _("Administrator role required.")
 
     def has_permission(self, request, view):
         return bool(
@@ -13,7 +14,7 @@ class IsAdmin(BasePermission):
 
 
 class IsOperatorOrAdmin(BasePermission):
-    message = "Operator or administrator role required."
+    message = _("Operator or administrator role required.")
 
     def has_permission(self, request, view):
         return bool(

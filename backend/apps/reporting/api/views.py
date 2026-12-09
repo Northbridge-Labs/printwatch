@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from django.utils.translation import gettext as _
 
 from apps.common.container import container
 
@@ -35,7 +36,7 @@ class PagesByUserView(APIView):
         start, end = _parse_range(request)
         job_type = request.query_params.get("type")
         if not (start and end):
-            return Response({"detail": "start and end required"}, status=400)
+            return Response({"detail": _("start and end required")}, status=400)
         svc = container.resolve("reporting_service")
         return Response(svc.pages_by_user(start, end, job_type))
 
@@ -48,7 +49,7 @@ class PagesByPrinterView(APIView):
         start, end = _parse_range(request)
         job_type = request.query_params.get("type")
         if not (start and end):
-            return Response({"detail": "start and end required"}, status=400)
+            return Response({"detail": _("start and end required")}, status=400)
         svc = container.resolve("reporting_service")
         return Response(svc.pages_by_printer(start, end, job_type))
 
@@ -60,7 +61,7 @@ class JobsByTypeView(APIView):
     def get(self, request):
         start, end = _parse_range(request)
         if not (start and end):
-            return Response({"detail": "start and end required"}, status=400)
+            return Response({"detail": _("start and end required")}, status=400)
         svc = container.resolve("reporting_service")
         return Response(svc.jobs_by_type(start, end))
 
@@ -73,6 +74,6 @@ class CostTrendView(APIView):
         start, end = _parse_range(request)
         job_type = request.query_params.get("type")
         if not (start and end):
-            return Response({"detail": "start and end required"}, status=400)
+            return Response({"detail": _("start and end required")}, status=400)
         svc = container.resolve("reporting_service")
         return Response(svc.cost_trend(start, end, job_type))
