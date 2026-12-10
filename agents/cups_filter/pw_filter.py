@@ -39,11 +39,17 @@ def _request(message):
 
 def _page_count(source):
     try:
+        # pypdf is the renamed successor of PyPDF2 (>=3.0); PyPDF2 <3.0
+        # exposes the same PdfReader/PdfReadError API, so either works.
         from pypdf import PdfReader
         from pypdf.errors import PdfReadError
     except ImportError:
-        sys.stderr.write("WARNING: PrintWatch cannot count pages: pypdf is not installed\n")
-        return 0
+        try:
+            from PyPDF2 import PdfReader
+            from PyPDF2.errors import PdfReadError
+        except ImportError:
+            sys.stderr.write("WARNING: PrintWatch cannot count pages: pypdf is not installed\n")
+            return 0
     try:
         return len(PdfReader(source).pages)
     except (OSError, ValueError, PdfReadError) as exc:

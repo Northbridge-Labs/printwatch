@@ -120,9 +120,13 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(calls[0]["job"]["pages"], 3)
         self.assertEqual(output.getvalue(), b"document")
 
-    @unittest.skipUnless(importlib.util.find_spec("pypdf"), "pypdf is not installed")
+    @unittest.skipUnless(importlib.util.find_spec("pypdf") or importlib.util.find_spec("PyPDF2"),
+                       "pypdf is not installed")
     def test_pdf_page_count_and_malformed_input(self):
-        from pypdf import PdfWriter
+        try:
+            from pypdf import PdfWriter
+        except ImportError:
+            from PyPDF2 import PdfWriter
 
         writer = PdfWriter()
         writer.add_blank_page(width=72, height=72)
