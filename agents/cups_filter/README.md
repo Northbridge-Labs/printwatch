@@ -68,6 +68,65 @@ particularly for driverless queues. Verify that every supported print path
 passes through the filter and that the CUPS sandbox permits the Unix socket.
 Only queues and document types that actually run the filter are enforced.
 
+On systems running OpenPrinting `cups-filters` 2.x (the `universal`
+filter), `*cupsPreFilter:` PPD entries are bypassed and `*cupsFilter2:`
+PPD entries make `pwfilter` the final filter (so the printer receives raw
+input instead of rendered raster). The working approach is a **global
+`mime.convs` pre-conversion** that inserts `pwfilter` before the normal
+chain. As root, with the spooler stopped (`systemctl stop cups`):
+
+1. Add the passthrough MIME type to `/etc/cups/mime.types`:
+
+   ```
+   application/vnd.printwatch-authorized
+   ```
+
+2. Create `/etc/cups/mime.convs` with a round-trip pre-conversion for each
+   input MIME type: `pwfilter` converts the input to the authorized type
+   and a `-` passthrough hands it back to the **same** input type, so the
+   normal `universal`/driver chain continues unchanged as if `pwfilter`
+   wasn't there:
+
+   ```
+   application/pdf	application/vnd.printwatch-authorized	0	pwfilter
+   application/vnd.printwatch-authorized	application/pdf	0	-
+   application/postscript	application/vnd.printwatch-authorized	0	pwfilter
+   application/vnd.printwatch-authorized	application/postscript	0	-
+   application/vnd.cups-pdf	application/vnd.printwatch-authorized	0	pwfilter
+   application/vnd.printwatch-authorized	application/vnd.cups-pdf	0	-
+   application/octet-stream	application/vnd.printwatch-authorized	0	pwfilter
+   application/vnd.printwatch-authorized	application/octet-stream	0	-
+   application/vnd.cups-raw	application/vnd.printwatch-authorized	0	pwfilter
+   application/vnd.printwatch-authorized	application/vnd.cups-raw	0	-
+   text/plain	application/vnd.printwatch-authorized	0	pwfilter
+   application/vnd.printwatch-authorized	text/plain	0	-
+   ```
+
+   `pwfilter` authorizes and forwards the data unchanged; each `-` passthrough
+   returns the authorized type to the original input type, so `universal`
+   runs the normal conversion to `application/vnd.cups-raster` and the driver
+   filter produces the printer's raster format. Restart the spooler
+   (`systemctl start cups`) and confirm via `tail -f /var/log/cups/error_log`
+   that `pwfilter` appears in the filter chain for a test job **and** that
+   `FINAL_CONTENT_TYPE=application/vnd.cups-raster` (not
+   `application/vnd.printwatch-authorized`, which would send raw input to the
+   printer and produce blank pages).
+
+   **Known limitation — raw jobs bypass `pwfilter`:** when a Windows
+   client prints to a CUPS-shared or Samba-shared printer with a
+   vendor driver installed locally, it submits the job as
+   `application/vnd.cups-raw` (already rendered by the Windows driver
+   — "raw print-through" mode, *not* a format CUPS converts). CUPS sends
+   raw jobs directly to the backend (a 1-step path that beats the 2-step
+   `pwfilter` round-trip), so `pwfilter` is bypassed and raw jobs are not
+   authorized or accounted. This is the same for any Windows client using
+   a vendor driver against a raw CUPS queue (the traditional CUPS/Samba
+   "raw print serving" setup, where `application/octet-stream` is enabled in
+   `mime.types`/`mime.convs`). To enforce policy on Windows-originated jobs,
+   configure the Windows client to submit PDF (not raw) so the job runs the
+   full CUPS filter chain including `pwfilter`, or enforce policy at the
+   Windows side.
+
 For PDF page counts, install `pypdf` for the Python interpreter used by CUPS.
 The filter copies stdin to a private temporary file before authorization so it
 can inspect PDF input; this requires disk space proportional to the document.
