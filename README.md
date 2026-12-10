@@ -1,6 +1,4 @@
-# PrintWatch (Beta)
-
-## This software is in beta version.
+# PrintWatch
 
 Printer management & print job logging platform.
 Captures print/scan/copy jobs from CUPS (Linux/macOS) and Windows spoolers,
